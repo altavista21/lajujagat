@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isAdminRequest } from "@/lib/admin-auth";
 
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
       const capacity = Number(body.capacity);
       if (name.length < 2 || plate.length < 3 || !Number.isInteger(capacity) || capacity < 1 || capacity > 32) return fail("Nama armada, nomor polisi, atau kapasitas tidak valid.");
       const seatNos = Array.from({ length: capacity }, (_, index) => String(index + 1));
-      const result = await prisma.$transaction(async (tx) => {
+      const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         const template = await tx.vehicleTemplate.create({
           data: { name, capacity, layout: { seats: seatNos } }
         });
@@ -97,7 +98,7 @@ export async function POST(request: Request) {
       const price = departureAt.getDay() === 0 || departureAt.getDay() === 6
         ? (template.weekendPrice ?? template.basePrice) : template.basePrice;
       const seatNos = Array.from({ length: vehicle.template.capacity }, (_, index) => String(index + 1));
-      const trip = await prisma.$transaction(async (tx) => {
+      const trip = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         const created = await tx.trip.create({
           data: { templateId, routeId: template.routeId, vehicleId, departureAt, arrivalAt, price }
         });
