@@ -15,11 +15,17 @@ Aplikasi web shuttle antar-kota menggunakan Next.js App Router, TypeScript, Pris
 ```bash
 npm install
 npx prisma generate
-npx prisma migrate dev --name init
+npx prisma db push
 npm run dev
 ```
 
 Buka `http://localhost:3000`.
+
+## Data wilayah dan tarif
+
+Daftar pilihan kabupaten/kota mencakup 514 wilayah pada 38 provinsi. Dataset bersumber dari [API Wilayah Indonesia 2026](https://github.com/izzulabadi/api-wilayah-indonesia-2026), menggunakan kode wilayah administrasi. Admin menetapkan jarak tempuh darat untuk setiap rute. Tarif dihitung otomatis sebesar Rp5.000 per kilometer per kursi.
+
+Untuk database yang sudah memiliki tabel aplikasi, terapkan penambahan kolom jarak rute dengan `npx prisma db push` (atau jalankan migrasi Prisma yang tersedia). Untuk database baru, `npx prisma db push` menyelaraskan seluruh tabel dengan schema saat ini.
 
 ## API backend
 
