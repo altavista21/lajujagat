@@ -42,6 +42,7 @@ model Route {
   id          String @id @default(cuid())
   origin      String
   destination String
+  distanceKm  Int @default(0)
   active      Boolean @default(true)
   templates   ScheduleTemplate[]
   trips       Trip[]
