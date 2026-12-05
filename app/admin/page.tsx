@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import cities from "@/data/indonesia-cities.json";
 
-type Route = { id: string; origin: string; destination: string; active: boolean };
+type Route = { id: string; origin: string; destination: string; distanceKm: number; active: boolean };
 type VehicleTemplate = { id: string; name: string; capacity: number };
 type Vehicle = { id: string; name: string; plate: string; active: boolean; template: VehicleTemplate };
 type Schedule = { id: string; departureTime: string; durationMinutes: number; basePrice: number; active: boolean; route: Route; vehicleTemplate: VehicleTemplate };
@@ -10,6 +11,7 @@ type Trip = { id: string; departureAt: string; arrivalAt: string; price: number;
 type Booking = { id: string; bookingCode: string; customerName: string; customerPhone: string; status: string; createdAt: string; trip: { route: Route }; payments: { status: string; amount: number }[] };
 type DashboardData = { routes: Route[]; vehicles: Vehicle[]; vehicleTemplates: VehicleTemplate[]; scheduleTemplates: Schedule[]; trips: Trip[]; bookings: Booking[]; stats: { bookingCount: number; pendingPayments: number; paidAmount: number } };
 
+const cityOptions = cities.map(city => city.name + ", " + city.province);
 const money = (amount: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount);
 const inputStyle = { width: "100%", padding: "12px", border: "1px solid #d5ded9", borderRadius: 9, background: "white", color: "#17211d" } as const;
 const buttonStyle = { padding: "12px 16px", border: 0, borderRadius: 9, background: "#176b4a", color: "white", fontWeight: 700, cursor: "pointer" } as const;
@@ -100,8 +102,11 @@ export default function AdminPage() {
     <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,260px),1fr))", gap: 16, alignItems: "start" }}>
       <form onSubmit={event => save(event, "route")} style={{ border: "1px solid #dce5df", borderRadius: 14, padding: 16, display: "grid", gap: 10 }}>
         <h3 style={{ margin: 0 }}>Tambah rute</h3>
-        <label>Kota asal<input name="origin" required minLength={2} style={inputStyle}/></label>
-        <label>Kota tujuan<input name="destination" required minLength={2} style={inputStyle}/></label>
+        <datalist id="admin-indonesia-cities">{cityOptions.map(value => <option key={value} value={value}/>)}</datalist>
+        <label>Kabupaten / kota asal<input name="origin" list="admin-indonesia-cities" required minLength={2} placeholder="Cari kabupaten/kota asal" style={inputStyle}/></label>
+        <label>Kabupaten / kota tujuan<input name="destination" list="admin-indonesia-cities" required minLength={2} placeholder="Cari kabupaten/kota tujuan" style={inputStyle}/></label>
+        <label>Jarak perjalanan (km)<input name="distanceKm" type="number" min="1" max="10000" step="1" required placeholder="Contoh: 125" style={inputStyle}/></label>
+        <p style={{ margin: 0, color: "#63736b", fontSize: 13 }}>Tarif otomatis: jarak × Rp5.000/km.</p>
         <button style={buttonStyle} disabled={busy}>Simpan rute</button>
       </form>
 
@@ -119,7 +124,7 @@ export default function AdminPage() {
         <label>Tipe armada<select name="vehicleTemplateId" required style={inputStyle}><option value="">Pilih tipe</option>{data.vehicleTemplates.map(item => <option key={item.id} value={item.id}>{item.name} · {item.capacity} kursi</option>)}</select></label>
         <label>Jam berangkat<input name="departureTime" type="time" required style={inputStyle}/></label>
         <label>Durasi (menit)<input name="durationMinutes" type="number" min="15" max="1440" required style={inputStyle}/></label>
-        <label>Tarif dasar (Rp)<input name="basePrice" type="number" min="1000" required style={inputStyle}/></label>
+        <p style={{ margin: 0, color: "#63736b", fontSize: 13 }}>Tarif jadwal mengikuti jarak rute × Rp5.000/km dan dihitung otomatis.</p>
         <button style={buttonStyle} disabled={busy}>Simpan template</button>
       </form>
 
@@ -134,7 +139,7 @@ export default function AdminPage() {
 
     <section style={{ marginTop: 28 }}>
       <h2>Rute aktif</h2>
-      <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", minWidth: 420 }}><thead><tr><th align="left">Asal</th><th align="left">Tujuan</th><th align="left">Status</th></tr></thead><tbody>{data.routes.map(route => <tr key={route.id}><td style={{ padding: 10, borderTop: "1px solid #e3e9e5" }}>{route.origin}</td><td style={{ padding: 10, borderTop: "1px solid #e3e9e5" }}>{route.destination}</td><td style={{ padding: 10, borderTop: "1px solid #e3e9e5" }}>{route.active ? "Aktif" : "Nonaktif"}</td></tr>)}</tbody></table></div>
+      <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", minWidth: 720 }}><thead><tr><th align="left">Asal</th><th align="left">Tujuan</th><th align="left">Jarak & tarif</th><th align="left">Ubah jarak</th><th align="left">Status</th></tr></thead><tbody>{data.routes.map(route => <tr key={route.id}><td style={{ padding: 10, borderTop: "1px solid #e3e9e5" }}>{route.origin}</td><td style={{ padding: 10, borderTop: "1px solid #e3e9e5" }}>{route.destination}</td><td style={{ padding: 10, borderTop: "1px solid #e3e9e5" }}>{route.distanceKm > 0 ? `${route.distanceKm.toLocaleString("id-ID")} km · ${money(route.distanceKm * 5000)}` : "Belum diatur"}</td><td style={{ padding: 10, borderTop: "1px solid #e3e9e5" }}><form onSubmit={event => save(event, "routeDistance")} style={{ display: "flex", gap: 6, minWidth: 170 }}><input type="hidden" name="routeId" value={route.id}/><input name="distanceKm" type="number" min="1" max="10000" step="1" defaultValue={route.distanceKm || ""} required placeholder="km" style={{ ...inputStyle, minWidth: 75 }}/><button style={{ ...buttonStyle, padding: "10px" }} disabled={busy}>Simpan</button></form></td><td style={{ padding: 10, borderTop: "1px solid #e3e9e5" }}>{route.active ? "Aktif" : "Nonaktif"}</td></tr>)}</tbody></table></div>
     </section>
 
     <section style={{ marginTop: 28 }}>
