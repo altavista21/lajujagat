@@ -22,7 +22,7 @@ const time = (value: string) => new Date(value).toLocaleTimeString("id-ID", {
 });
 
 export default function Home() {
-  const [locations, setLocations] = useState<{ origins: string[]; destinations: string[] }>({ origins: [], destinations: [] });
+  const [cities, setCities] = useState<{ id: string; name: string; province: string }[]>([]);
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("");
   const [date, setDate] = useState(localDate());
@@ -47,12 +47,12 @@ export default function Home() {
         if (!response.ok) throw new Error("Rute belum dapat dimuat.");
         return response.json();
       })
-      .then((result: { routes: { origin: string; destination: string }[]; origins: string[]; destinations: string[] }) => {
-        setLocations({ origins: result.origins ?? [], destinations: result.destinations ?? [] });
+      .then((result: { routes: { origin: string; destination: string }[]; cities: { id: string; name: string; province: string }[] }) => {
+        setCities(result.cities ?? []);
         setOrigin((current) => current || result.routes?.[0]?.origin || "");
         setDestination((current) => current || result.routes?.[0]?.destination || "");
       })
-      .catch(() => setLocations({ origins: [], destinations: [] }));
+      .catch(() => setCities([]));
   }, []);
 
   const activeTrip = trips.find((trip) => trip.id === active) ?? null;
@@ -151,10 +151,11 @@ export default function Home() {
         <span className="art-caption">Nyaman di setiap perjalanan</span>
       </div>
       <p className="hero-copy">Cari jadwal, pilih kursi, dan rencanakan perjalanan Anda dalam beberapa langkah.</p>
+      <datalist id="indonesia-cities">{cities.map(city => <option key={city.id} value={city.name + ", " + city.province} />)}</datalist>
       <form className="search-panel" onSubmit={search}>
-        <div className="field"><label htmlFor="origin">Kota asal</label><select id="origin" value={origin} onChange={e => { setOrigin(e.target.value); if (e.target.value === destination) setDestination(locations.destinations.find(value => value !== e.target.value) ?? ""); }} required><option value="">Pilih kota asal</option>{locations.origins.map(value => <option key={value}>{value}</option>)}</select></div>
+        <div className="field"><label htmlFor="origin">Kabupaten / kota asal</label><input id="origin" list="indonesia-cities" value={origin} onChange={e => setOrigin(e.target.value)} placeholder="Cari kabupaten atau kota" autoComplete="address-level2" required /></div>
         <button className="swap" type="button" aria-label="Tukar kota" onClick={() => { setOrigin(destination); setDestination(origin); }}>↔</button>
-        <div className="field"><label htmlFor="destination">Kota tujuan</label><select id="destination" value={destination} onChange={e => setDestination(e.target.value)} required><option value="">Pilih kota tujuan</option>{locations.destinations.filter(value => value !== origin).map(value => <option key={value}>{value}</option>)}</select></div>
+        <div className="field"><label htmlFor="destination">Kabupaten / kota tujuan</label><input id="destination" list="indonesia-cities" value={destination} onChange={e => setDestination(e.target.value)} placeholder="Cari kabupaten atau kota" autoComplete="address-level2" required /></div>
         <div className="field"><label htmlFor="date">Tanggal berangkat</label><input id="date" type="date" value={date} min={localDate()} onChange={e => setDate(e.target.value)} required /></div>
         <div className="field"><label htmlFor="count">Penumpang</label><select id="count" value={count} onChange={e => setCount(e.target.value)}>{[1,2,3,4,5,6].map(n => <option key={n} value={n}>{n} orang</option>)}</select></div>
         <button className="primary search-btn" type="submit" disabled={loading}>Cari jadwal <span aria-hidden>→</span></button>
