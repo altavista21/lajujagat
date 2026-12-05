@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isAdminRequest } from "@/lib/admin-auth";
+import { calculateRoutePrice } from "@/lib/pricing";
 
 export const runtime = "nodejs";
 
@@ -37,9 +38,19 @@ export async function POST(request: Request) {
     if (body.action === "route") {
       const origin = typeof body.origin === "string" ? body.origin.trim() : "";
       const destination = typeof body.destination === "string" ? body.destination.trim() : "";
+      const distanceKm = Number(body.distanceKm);
       if (origin.length < 2 || destination.length < 2 || origin.toLowerCase() === destination.toLowerCase()) return fail("Kota asal dan tujuan harus berbeda.");
-      const route = await prisma.route.create({ data: { origin, destination } });
+      if (!Number.isInteger(distanceKm) || distanceKm < 1 || distanceKm > 10000) return fail("Jarak rute harus antara 1 dan 10.000 km.");
+      const route = await prisma.route.create({ data: { origin, destination, distanceKm } });
       return NextResponse.json({ route }, { status: 201 });
+    }
+
+    if (body.action === "routeDistance") {
+      const routeId = typeof body.routeId === "string" ? body.routeId : "";
+      const distanceKm = Number(body.distanceKm);
+      if (!routeId || !Number.isInteger(distanceKm) || distanceKm < 1 || distanceKm > 10000) return fail("Jarak rute harus antara 1 dan 10.000 km.");
+      const route = await prisma.route.update({ where: { id: routeId }, data: { distanceKm } });
+      return NextResponse.json({ route });
     }
 
     if (body.action === "vehicle") {
@@ -65,17 +76,18 @@ export async function POST(request: Request) {
       const vehicleTemplateId = typeof body.vehicleTemplateId === "string" ? body.vehicleTemplateId : "";
       const departureTime = typeof body.departureTime === "string" ? body.departureTime : "";
       const durationMinutes = Number(body.durationMinutes);
-      const basePrice = Number(body.basePrice);
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(departureTime) || !Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 1440 || !Number.isInteger(basePrice) || basePrice < 1000) return fail("Jam, durasi, atau tarif jadwal tidak valid.");
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(departureTime) || !Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 1440) return fail("Jam atau durasi jadwal tidak valid.");
       const [route, template] = await Promise.all([
         prisma.route.findUnique({ where: { id: routeId } }),
         prisma.vehicleTemplate.findUnique({ where: { id: vehicleTemplateId } })
       ]);
       if (!route?.active || !template) return fail("Rute atau tipe armada tidak ditemukan/aktif.");
+      if (route.distanceKm < 1) return fail("Isi jarak rute terlebih dahulu sebelum membuat jadwal.");
+      const basePrice = calculateRoutePrice(route.distanceKm);
       const schedule = await prisma.scheduleTemplate.create({
         data: { routeId, vehicleTemplateId, departureTime, durationMinutes, basePrice }
       });
-      return NextResponse.json({ schedule }, { status: 201 });
+
     }
 
     if (body.action === "trip") {
@@ -95,8 +107,7 @@ export async function POST(request: Request) {
         where: { vehicleId, status: { in: ["SCHEDULED", "BOARDING"] }, departureAt: { lt: arrivalAt }, arrivalAt: { gt: departureAt } }
       });
       if (conflict) return fail("Armada sudah memiliki perjalanan pada rentang waktu tersebut.", 409);
-      const price = departureAt.getDay() === 0 || departureAt.getDay() === 6
-        ? (template.weekendPrice ?? template.basePrice) : template.basePrice;
+      const price = calculateRoutePrice(template.route.distanceKm);
       const seatNos = Array.from({ length: vehicle.template.capacity }, (_, index) => String(index + 1));
       const trip = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         const created = await tx.trip.create({
