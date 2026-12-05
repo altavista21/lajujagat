@@ -8,11 +8,35 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-enum TripStatus { SCHEDULED BOARDING DEPARTED ARRIVED CANCELLED }
-enum SeatStatus { AVAILABLE LOCKED BOOKED }
-enum BookingStatus { PENDING_PAYMENT CONFIRMED EXPIRED CANCELLED }
-enum PaymentStatus { PENDING PAID FAILED EXPIRED REFUNDED }
-enum PickupMode { POOL DOOR_TO_DOOR }
+enum TripStatus {
+  SCHEDULED
+  BOARDING
+  DEPARTED
+  ARRIVED
+  CANCELLED
+}
+enum SeatStatus {
+  AVAILABLE
+  LOCKED
+  BOOKED
+}
+enum BookingStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+}
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  REFUNDED
+}
+enum PickupMode {
+  POOL
+  DOOR_TO_DOOR
+}
 
 model Route {
   id          String @id @default(cuid())
